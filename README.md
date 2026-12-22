@@ -1,49 +1,86 @@
 # BTTB_Forward
 
-This MATLAB project computes magnetic anomalies from a three-dimensional grid of rectangular prisms. Magnetization is uniform within each prism and can vary in intensity and direction across the grid.
+MATLAB tools for computing magnetic anomalies from a three-dimensional grid of
+uniformly magnetized rectangular prisms. The software separates six geometric
+kernels from source-dependent directional weights. On a regular grid each
+kernel matrix has block Toeplitz with Toeplitz blocks (BTTB) structure, so
+its action can be evaluated by two-dimensional FFT convolution.
 
-The project implements two forward modeling methods. The **fast method** exploits the block Toeplitz with Toeplitz blocks (BTTB) structure of the geometric kernel matrices. The **direct summation method** adds the magnetic responses of individual prisms.
+## Quick start
 
-## Forward modeling methods
+Download and extract the repository or clone it with Git.
 
-### Fast BTTB method
+```sh
+git clone https://github.com/ZuQiang123/BTTB_Forward.git
+```
 
-[`BTTB_forward.m`](BTTB_forward.m) is the main script for fast forward modeling. For a fixed depth layer on aligned, regularly spaced source and observation grids, each geometric kernel depends only on the horizontal offset between a prism and an observation point. This translation invariance gives each kernel matrix its BTTB structure.
+Set the MATLAB current folder to `BTTB_Forward`. No build, additional
+toolbox or separate data download is needed for the demo.
 
-1. [`Kernel_Mag.m`](Kernel_Mag.m) evaluates six geometric kernel components for a single rectangular prism at an observation point.
-2. The main script extends each kernel by symmetry and weights the magnetization intensity of each cell using its local inclination and declination.
-3. The script uses two-dimensional fast Fourier transforms (FFTs) to compute the convolutions. It accumulates the products over depth in the frequency domain, applies inverse FFTs, and sums the six contributions on the observation grid.
+```matlab
+[fast,direct,maxAbs] = run_demo();
+test_synthetic
+```
 
-Applying the directional weights to the source model preserves the translation invariance of the geometric kernels even when the magnetization direction varies spatially.
+The first command returns two 16 × 12 maps and their maximum absolute
+difference in nT. The second checks the bundled model, predicted amplitude
+range, remanence, a second rectangular grid and a zero model. Expect four
+`PASS` lines from the test and `All synthetic checks passed.` Both commands
+run without plotting or writing files.
 
-### Direct summation method
+**[Open the user guide](TUTORIAL.md)** for inputs, options, a plotting
+example, full-size model generation, output files and troubleshooting.
 
-[`Sum_forward.m`](Sum_forward.m) is the main script for conventional forward modeling. It evaluates the response of each selected prism at all observation points, scales the response by the prism's magnetization intensity, and sums the contributions.
+## Choosing a workflow
 
-- [`prism_m.m`](prism_m.m) computes the response of one prism per unit magnetization by combining the contributions from its eight corners with alternating signs.
-- [`myfun2.m`](myfun2.m) evaluates the analytical expression at one corner using the observation coordinates, corner coordinates, and magnetic direction angles. It is called by `prism_m.m`.
-
-## Running the model
-
-Set the MATLAB current folder to the project directory. Both main scripts load `M1.mat`, which must contain a **256 × 256 × 64** array named `M1`. The three dimensions correspond to the x, y, and depth indices. The repository contains the source code only.
-
-The default model uses a horizontal grid of 256 × 256 observation points at `z = -0.1`, with depth positive downward. Inclination varies from −10° to 10° along the x index, and declination varies over the same range along the y index.
-
-| MATLAB command | Method | Output file | Output variable |
-| --- | --- | --- | --- |
-| `BTTB_forward` | Fast BTTB convolution | `BtMag1.mat` | `BtMag1` |
-| `Sum_forward` | Direct summation | `True1.mat` | `True1` |
-
-Both scripts produce a 256 × 256 magnetic anomaly map. Running either script overwrites its output file.
-
-> **Before comparing the methods**, check the source cells included in each calculation. As supplied, `Sum_forward.m` uses `for an = 1:1`, so it processes only the first x slice of the model. `BTTB_forward.m` processes the full volume. For a full-volume comparison, change the loop to `for an = 1:a` and use the same input model and grid for both methods. Full direct summation can be computationally expensive.
-
-## Visualization and model generation
-
-| Script | Purpose | Required input |
+| Task | Entry point | What it does |
 | --- | --- | --- |
-| [`ID_Plot.m`](ID_Plot.m) | Plots the inclination and declination distributions in degrees and exports `I_plot.png` and `D_plot.png`. | Angle ranges defined in the script |
-| [`Result_Plot.m`](Result_Plot.m) | Plots the BTTB magnetic anomalies and the pointwise absolute differences between the two methods for four models, in nanoteslas (nT). | `BtMag1.mat` through `BtMag4.mat` and `True1.mat` through `True4.mat` |
-| [`Medium_Model.m`](Medium_Model.m) | Generates and visualizes a random three-dimensional magnetization model. The default output is `M4.mat` with variable `M4`. | Model parameters defined in the script |
+| Compare both methods on a small volume | [run_demo.m](run_demo.m) | Computes all layers with the same source weights for both methods. Accepts an optional remanence ratio. |
+| Generate a deterministic input | [synthetic_model.m](synthetic_model.m) | Returns two offset bodies in a zero background. The default array is also stored as `M` in [synthetic_demo.mat](synthetic_demo.mat). |
+| Run regression checks | [test_synthetic.m](test_synthetic.m) | Validates the fixture and checks the two predictions against a numerical tolerance. |
+| Model a full 256 × 256 × 64 grid | [BTTB_forward.m](BTTB_forward.m) | Uses [Kernel_Mag.m](Kernel_Mag.m), reflection symmetries and FFTs to produce `BtMag1.mat`. |
+| Evaluate the original direct sum | [Sum_forward.m](Sum_forward.m) | Calls [prism_m.m](prism_m.m) and [myfun2.m](myfun2.m) to evaluate the eight prism corners. Writes `True1.mat`. |
+| Generate a random medium | [Medium_Model.m](Medium_Model.m) | Constructs and visualizes a correlated magnetization field. |
+| Export maps | [ID_Plot.m](ID_Plot.m) and [Result_Plot.m](Result_Plot.m) | Export direction maps and four pairs of anomaly and absolute difference maps. |
 
-For Model 1, the absolute difference at each observation point is `abs(BtMag1 - True1)`. The same calculation applies to Models 2–4. Both main scripts are configured for Model 1, so prepare the remaining three pairs of results separately before running `Result_Plot.m`.
+**Important for comparisons.** The original main scripts load a full-size
+`M1.mat`. The FFT script processes the entire grid. The direct script is
+configured for the first x slice only. Use `run_demo` for a matched-volume
+comparison. The original scripts clear variables and can overwrite outputs.
+Use the isolated working directory in the [tutorial](TUTORIAL.md).
+
+## Software and computing resources
+
+- **Environment.** Tested with MATLAB R2024b on 64-bit Windows. The example
+  uses base MATLAB, double precision and CPU computation. A MATLAB license is
+  required. A GPU, parallel pool and external libraries are unnecessary.
+  Use a graphics-capable session for interactive plots.
+- **Small example.** 1,152 prisms, 192 receivers and a 32 × 24 FFT grid.
+  The input array uses 9 KiB. The six real kernels for one layer use 36 KiB.
+  Allow additional memory for MATLAB and its FFT workspace.
+- **Original full grid.** The input uses 32 MiB. Six real double arrays
+  of size 512 × 512 × 64 require 768 MiB together. FFT buffers, intermediate
+  results, MATLAB itself and graphics add to this figure. Allow several GiB
+  of free RAM. These figures are array sizes, not measured peak memory.
+- **Scaling.** For N cells per horizontal layer and L layers on matched
+  grids, full direct summation scales as O(LN²). FFT convolution scales as
+  O(LN log N) for a fixed number of kernels. The small demo streams layers,
+  while the original FFT script stores kernels for all layers.
+
+## Data and scope of verification
+
+The included example is a newly generated synthetic test. The generator
+and test file can be used independently of any external dataset.
+Both methods use the same source-local projection convention. The tests
+check numerical consistency for that convention. They do not establish
+accuracy against field observations.
+
+The original four research models, their saved results, the regional survey
+data and performance benchmark records are outside this distribution.
+The examples demonstrate the computational workflow and do not regenerate
+the exact published or manuscript figures and timings.
+
+## License
+
+The software and accompanying documentation are distributed under the
+[MIT License](LICENSE). Copyright © 2026 ZuQiang123.

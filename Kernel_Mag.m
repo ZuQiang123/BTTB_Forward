@@ -1,14 +1,15 @@
 function [Tem] = Kernel_Mag(x0, y0, z0, x1, y1, z1, x2, y2, z2)
+% KERNEL_MAG Evaluate six geometric terms for one prism and receiver.
 
-% 计算单个矩形棱柱体产生的重力场各分量（不含密度因子）
-% 输入：
-%   x0, y0, z0 - 观测点坐标 (z轴向下为正)
-%   x1, y1, z1 - 棱柱体最小角点坐标
-%   x2, y2, z2 - 棱柱体最大角点坐标
+% The output uses the nT scale for a unit magnetization in A/m.
+% Use consistent length units for all coordinates.
+% x0, y0, z0: receiver coordinates, positive z downward.
+% x1, y1, z1: minimum prism bounds.
+% x2, y2, z2: maximum prism bounds.
 
 isigns = [-1, 1];
 
-% 坐标差（观测点减去棱柱体角点）
+% Compute prism corner coordinates relative to the receiver.
 x = [x1 - x0, x2 - x0];
 y = [y1 - y0, y2 - y0];
 z = [z1 - z0, z2 - z0];
@@ -16,9 +17,6 @@ z = [z1 - z0, z2 - z0];
 
 Tem1 = 0.0; Tem2 = 0.0; Tem3 = 0.0;
 Tem4 = 0.0; Tem5 = 0.0; Tem6 = 0.0;
-
-
-
 
 for ix = 1:2
     for iy = 1:2
@@ -47,19 +45,3 @@ for ix = 1:2
 end
 
 Tem=[Tem1,Tem2,Tem3,Tem4,Tem5,Tem6].*100;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

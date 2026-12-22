@@ -1,3 +1,6 @@
+% BTTB_FORWARD Compute the anomaly from M1.mat on a 256 x 256 x 64 grid.
+% M1 contains magnetization in A/m. BtMag1.mat stores the output in nT.
+% This script clears the workspace and overwrites the output file.
 clear
 clc
 tic
@@ -5,10 +8,10 @@ load('M1.mat')
 
 Mag_true = M1;
 
-% 建立正演矩阵
+% Set up a regular observation grid and horizontal layers of prisms.
 x = 1:256; y=1:256; z = -0.1;
-DX = 1;  DY = 1;   DZ = 1;% 立方体边长
-X = x;    Y = y;   Zg = 0.5:63.5;%  立方体中心坐标
+DX = 1;  DY = 1;   DZ = 1;  % Cell dimensions in km.
+X = x;    Y = y;   Zg = 0.5:63.5;  % Cell centers, with depth positive downward.
 
 z_min = Zg    -  DZ/2;
 z_max = Zg    +  DZ/2;
@@ -21,9 +24,9 @@ NX = length(X);
 NY = length(Y);
 NZ = length(Zg);
 
-I_vec = deg2rad(linspace(-10,10,NX)');   % NX×1
-D_vec = deg2rad(linspace(-10,10,NY));    % 1×NY
-[I, D] = ndgrid(I_vec, D_vec);         % NX×NY
+I_vec = deg2rad(linspace(-10,10,NX)');  % Inclination varies along the first index.
+D_vec = deg2rad(linspace(-10,10,NY));  % Declination varies along the second index.
+[I, D] = ndgrid(I_vec, D_vec);  % Source directions in radians.
 
 cosI = cos(I); sinI = sin(I);
 cosD = cos(D); sinD = sin(D);
@@ -35,10 +38,10 @@ k4 = 2 * sinI .* cosI .* sinD;
 k5 = 2 * sinI .* cosI .* cosD;
 k6 = 2 * cosI.^2 .* sinD .* cosD;
 
-% 扩展尺寸（用于线性卷积）
+% Double the horizontal dimensions for zero-padded linear convolution.
 Nx2 = 2*NX;  Ny2 = 2*NY;
 
-% 初始化核函数矩阵（复数形式，但实际为实数对称）
+% Store six real geometric kernels for each depth layer.
 
 
 KernelN1 = (zeros(Nx2, Ny2, NZ));
@@ -67,9 +70,9 @@ for k=1:NZ
 
         end
     end
-    % 沿 Y 方向镜像
+    % Reflect across y. Kernels 4 and 6 are odd in y.
     for iy = NY+2:Ny2
-     
+
         KernelN1(:, iy,k) =  KernelN1(:, Ny2 - iy + 2,k);
         KernelN2(:, iy,k) =  KernelN2(:, Ny2 - iy + 2,k);
         KernelN3(:, iy,k) =  KernelN3(:, Ny2 - iy + 2,k);
@@ -77,7 +80,7 @@ for k=1:NZ
         KernelN5(:, iy,k) =  KernelN5(:, Ny2 - iy + 2,k);
         KernelN6(:, iy,k) = -KernelN6(:, Ny2 - iy + 2,k);
     end
-    % 沿 X 方向镜像
+    % Reflect across x. Kernels 5 and 6 are odd in x.
     for ix = NX+2:Nx2
 
         KernelN1(ix, :,k) = KernelN1(Nx2 - ix + 2, :,k);
@@ -90,9 +93,7 @@ for k=1:NZ
 
 end
 
-
-
-% ---- 利用FFT进行快速正演 ----
+% Compute the six FFT convolutions.
 
 Fext1 = zeros(Nx2, Ny2);
 Fext2 = zeros(Nx2, Ny2);
@@ -108,7 +109,7 @@ Gext_sum5 = zeros(Nx2, Ny2);
 Gext_sum6 = zeros(Nx2, Ny2);
 
 for iz = 1:NZ
-    % 将当前层密度放入扩展矩阵左上角
+    % Place the weighted magnetization in the upper-left block.
     KK = Mag_true(:,:,iz);
     Fext1(1:NX, 1:NY) =-k1.*KK;
     Fext2(1:NX, 1:NY) =-k2.*KK;
@@ -117,7 +118,7 @@ for iz = 1:NZ
     Fext5(1:NX, 1:NY) =k5.*KK;
     Fext6(1:NX, 1:NY) =k6.*KK;
 
-    % 频域相乘并累加
+    % Accumulate products over depth in the frequency domain.
     Gext_sum1 = Gext_sum1 + fft2(Fext1) .* fft2(KernelN1(:,:,iz));
     Gext_sum2 = Gext_sum2 + fft2(Fext2) .* fft2(KernelN2(:,:,iz));
     Gext_sum3 = Gext_sum3 + fft2(Fext3) .* fft2(KernelN3(:,:,iz));
@@ -129,7 +130,7 @@ end
 % clear KernelN1 KernelN2 KernelN3 KernelN4 KernelN5 KernelN6
 % clear Mag_true
 % clear Fext1 Fext2 Fext3 Fext4 Fext5 Fext6
-% 逆变换得到空间域正演结果
+% Invert each spectrum and extract the original observation grid.
 Gext1 = ifft2(Gext_sum1);
 Mt1 = real(Gext1(1:NX, 1:NY));
 

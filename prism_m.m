@@ -1,5 +1,8 @@
 function T = prism_m(x,y,z,xi1,xi2,yi1,yi2,zi1,zi2,I,D,I1,D1)
-%% ¼ÆËã¡÷T×Ü³¡
+% PRISM_M Return one prism response per unit magnetization (nT per A/m).
+% Pass receiver coordinates, paired bounds and two inclination/declination
+% pairs in radians. The corner sum uses a positive-down vertical axis.
+%% Combine the eight corner contributions.
 
 temp1 = myfun2(x,y,z,xi2,yi2,zi2,I,D,I1,D1);
 temp2_1= myfun2(x,y,z,xi1,yi2,zi2,I,D,I1,D1);

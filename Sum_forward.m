@@ -1,16 +1,19 @@
+% SUM_FORWARD Sum prism responses for the first x slice of M1.mat.
+% This script clears the workspace and overwrites True1.mat (nT).
+% See the tutorial for a full-volume comparison on a small grid.
 clear
 clc
 tic
 load('M1.mat')
 
-% 建立正演矩阵
+% Set up the observation grid.
 x = 1:256; y=1:256; z = -0.1;
 
-dx = 1;  dy = 1;   dz = 1;% 立方体边长
-Xc = x;  Yc = y;   Zc = 0.5:63.5;%立方体中心坐标
-xi1 = Xc-dx/2; xi2 = Xc+dx/2;%积分起始位置
-yi1 = Yc-dy/2; yi2 = Yc+dy/2;%积分起始位置
-zi1 = Zc-dz/2; zi2 = Zc+dz/2;%积分起始位置
+dx = 1;  dy = 1;   dz = 1;  % Cell dimensions in km.
+Xc = x;  Yc = y;   Zc = 0.5:63.5;  % Cell centers, positive z downward.
+xi1 = Xc-dx/2; xi2 = Xc+dx/2;  % Integration limits along x.
+yi1 = Yc-dy/2; yi2 = Yc+dy/2;  % Integration limits along y.
+zi1 = Zc-dz/2; zi2 = Zc+dz/2;  % Integration limits along z.
 
 a = length(Xc);    b = length(Yc);   c = length(Zc);
 l = length(Xc);     v = length(Yc);
@@ -35,14 +38,12 @@ D = deg2rad(linspace(-10,10,b));
 Ih = deg2rad(90);
 Dh = deg2rad(0);
 
-
-
-%% 正演计算
+%% Direct analytical summation
 
 T = 0;
-for an = 1:1      %立方体z方向，垂向
+for an = 1:1  % Only the first x slice is selected in this script.
     for bn = 1:b
-        for cn = 1:c %立方体x方向，北向
+        for cn = 1:c  % Depth index.
 
             g = prism_m(X,Y,z,xi1(an),xi2(an),...
                 yi1(bn),yi2(bn),zi1(cn),zi2(cn),I(an),D(bn),I(an),D(bn));
@@ -65,9 +66,8 @@ for j=1:b
     end
 end
 figure()
-contourf(True1)%%画图查看训练数据
+contourf(True1)  % Plot the resulting anomaly in nT.
 colorbar
 
 
 save('True1','True1')
-

@@ -1,4 +1,6 @@
-%%
+% ID_PLOT Export the inclination and declination maps in degrees.
+% The two PNG files are written in the current directory.
+%% Direction maps for the standard grid
 I = (linspace(-10,10,256));
 D = (linspace(-10,10,256));
 
